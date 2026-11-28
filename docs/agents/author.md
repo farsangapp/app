@@ -121,8 +121,8 @@ When the child returns a PR URL:
    minutes: comment `@coderabbitai review` on the PR.
 3. Enable auto-merge so the PR merges the moment it can:
    `gh pr merge <url> --auto --squash`. It waits on the required checks and the
-   owner's approval. If enabling it fails, leave the PR open and say so on the
-   ticket.
+   required approval, which CodeRabbit can provide. If enabling it fails, leave
+   the PR open and say so on the ticket.
 4. `save_issue`: state `"In Review"`.
 5. `watch_pull_request` on the PR, then **end the turn**. The watch wakes this
    thread on failed checks, new reviews or comments, and conflicts. Do not call
@@ -139,8 +139,19 @@ Handle old comments first, then the new event. A wake is not a merge decision.
   delegate a fix as in step 4 but on the PR's existing branch
   (`gh pr checkout <url>`; do not start from `main`), and push to the same
   branch. A failed attempt counts toward the two-strike rule.
-- **Changes requested or new review comments** (human or CodeRabbit): delegate
-  the fix the same way. The child must:
+- **Changes requested or new review comments:** read all open threads and the
+  latest review. Delegate one round for verified blocking findings and human
+  requests. Disable auto-merge with `gh pr merge <url> --disable-auto` before
+  working on a human request. For an immediate GitHub merge block, human
+  reviewers submit a **Request changes** review.
+  Advisory CodeRabbit feedback alone does not start a round. Cap review fix
+  rounds at three per PR. If a blocker remains after round three or needs
+  maintainer judgment, disable auto-merge and record the hold on the issue.
+  Use the Failure section to surface it with `ready-for-human`, keeping the
+  ticket In Review and its PR open. Only the maintainer can release an
+  escalation hold.
+  For each round, record the round number, PR head, and threads addressed
+  in the Linear ticket. The child must:
   - read the requested changes (`gh pr view <url> --json reviews,comments`,
     inline comments via `gh api repos/{owner}/{repo}/pulls/<n>/comments`);
   - implement them with `/implement`, and push to the same branch;
@@ -148,10 +159,12 @@ Handle old comments first, then the new event. A wake is not a merge decision.
     `gh api -X POST repos/{owner}/{repo}/pulls/comments/<id>/reactions -f content=+1`;
     top-level: `.../issues/comments/<id>/reactions`), and reply only to answer a
     question, disagree or add context, naming the commit;
-  - not resolve the reviewer's threads (they resolve their own);
-  - re-request review from the human collaborator (the one that is not the bot):
-    `gh pr edit <url> --add-reviewer <login>`.
-  Then re-enable auto-merge and end the turn again.
+  The author verifies the pushed fixes, then resolves the CodeRabbit threads
+  addressed by those commits. Leave disputed blockers and human threads open
+  for their reviewers. Re-request human review when a human requested the
+  change. If the latest commit has no active CodeRabbit review, request one.
+  Re-enable auto-merge after the human reviewer clears their request and any
+  escalation hold has been released. End the turn again.
 - **Conflict:** rebase the branch onto `main` in the worktree, push with
   `--force-with-lease`, and end the turn.
 - Never approve the PR yourself.

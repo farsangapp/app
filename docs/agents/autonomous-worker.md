@@ -10,8 +10,10 @@ and CI feedback.
 | **Author** | [`author.md`](author.md) | `ready-for-agent` | Claim one ticket, delegate it to the model tier its size label asks for, open a PR, watch it, answer review feedback. |
 | **Shepherd** | [`shepherd.md`](shepherd.md) | `In Review` | Janitor: reap merged PRs, clean up worktrees, rescue stuck tickets. Also the fallback responder if PR watching proves unreliable. |
 
-CodeRabbit reviews every PR. The human owner approves every PR for now (see
-"Approval" in `docs/PLAN.md`).
+CodeRabbit reviews every PR and can satisfy GitHub's required approval.
+Review settings live in [`.coderabbit.yaml`](../../.coderabbit.yaml). Major and
+critical findings can block auto-approval. GitHub requires an approval and the
+`build` and `branch naming` checks. Advisory threads can stay open.
 
 ## Model tiers
 
