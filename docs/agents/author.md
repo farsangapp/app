@@ -141,10 +141,15 @@ Handle old comments first, then the new event. A wake is not a merge decision.
   branch. A failed attempt counts toward the two-strike rule.
 - **Changes requested or new review comments:** read all open threads and the
   latest review. Delegate one round for verified blocking findings and human
-  requests. Advisory CodeRabbit feedback alone does not start a round. Cap
-  review fix rounds at three per PR. If a blocker remains after round three
-  or needs maintainer judgment, use the Failure section to surface it with
-  `ready-for-human`, keeping the ticket In Review and its PR open.
+  requests. Disable auto-merge with `gh pr merge <url> --disable-auto` before
+  working on a human request. For an immediate GitHub merge block, human
+  reviewers submit a **Request changes** review.
+  Advisory CodeRabbit feedback alone does not start a round. Cap review fix
+  rounds at three per PR. If a blocker remains after round three or needs
+  maintainer judgment, disable auto-merge and record the hold on the issue.
+  Use the Failure section to surface it with `ready-for-human`, keeping the
+  ticket In Review and its PR open. Only the maintainer can release an
+  escalation hold.
   For each round, record the round number, PR head, and threads addressed
   in the Linear ticket. The child must:
   - read the requested changes (`gh pr view <url> --json reviews,comments`,
@@ -158,7 +163,8 @@ Handle old comments first, then the new event. A wake is not a merge decision.
   addressed by those commits. Leave disputed blockers and human threads open
   for their reviewers. Re-request human review when a human requested the
   change. If the latest commit has no active CodeRabbit review, request one.
-  Verify auto-merge is enabled and end the turn again.
+  Re-enable auto-merge after the human reviewer clears their request and any
+  escalation hold has been released. End the turn again.
 - **Conflict:** rebase the branch onto `main` in the worktree, push with
   `--force-with-lease`, and end the turn.
 - Never approve the PR yourself.
