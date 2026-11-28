@@ -40,7 +40,7 @@ struct RunTrackerTrailTests {
 
     @Test func trailTimesStayNonDecreasingAcrossAPauseAfterAFutureCapture() throws {
         var configuration = RunTracker.Configuration(heartRateZones: HeartRateZones(maxHeartRate: 200))
-        configuration.rollingDistance = Distance(meters: 100)
+        configuration.rollingDistance = Distance(meters: 40)
         var tracker = RunTracker(configuration: configuration)
         tracker.start(at: at(0))
         tracker.add(location(at: 0, meters: 0))
@@ -51,7 +51,7 @@ struct RunTrackerTrailTests {
         tracker.add(location(at: 55, meters: 160))
 
         let pace = try #require(tracker.snapshot(at: at(70)).rollingPace)
-        #expect(pace.secondsPerKilometer > 0)
+        #expect(abs(pace.secondsPerKilometer - 425) < 0.01)
     }
 
     @Test func fixCapturedAfterTheSnapshotDoesNotEstablishTheWindow() throws {
