@@ -26,8 +26,8 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 5)
         let notification = try fixture.session.handle(.start)
         #expect(fixture.session.state == .running)
-        #expect(fixture.session.startedAt == at(5))
-        #expect(notification == .started(timestamp: at(5)))
+        #expect(fixture.session.startedAt == workoutDate(5))
+        #expect(notification == .started(timestamp: workoutDate(5)))
     }
 
     @Test func pauseMovesRunningToPausedAndOpensAPause() throws {
@@ -35,8 +35,8 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 30)
         let notification = try fixture.session.handle(.pause)
         #expect(fixture.session.state == .paused)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(30))])
-        #expect(notification == .paused(timestamp: at(30)))
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(30))])
+        #expect(notification == .paused(timestamp: workoutDate(30)))
     }
 
     @Test func resumeMovesPausedToRunningAndClosesThePause() throws {
@@ -44,8 +44,8 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 20)
         let notification = try fixture.session.handle(.resume)
         #expect(fixture.session.state == .running)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(10), duration: 20)])
-        #expect(notification == .resumed(timestamp: at(30)))
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(10), duration: 20)])
+        #expect(notification == .resumed(timestamp: workoutDate(30)))
     }
 
     @Test func markSegmentWhileRunningKeepsRunningAndNumbersFromOne() throws {
@@ -55,11 +55,13 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 60)
         let second = try fixture.session.handle(.markSegment)
         #expect(fixture.session.state == .running)
-        #expect(first == .segmentMarked(number: 1, timestamp: at(60)))
-        #expect(second == .segmentMarked(number: 2, timestamp: at(120)))
+        #expect(first == .segmentMarked(number: 1, timestamp: workoutDate(60)))
+        #expect(second == .segmentMarked(number: 2, timestamp: workoutDate(120)))
         #expect(fixture.session.segmentCount == 2)
         #expect(
-            fixture.session.segments == [Segment(number: 1, markedAt: at(60)), Segment(number: 2, markedAt: at(120))])
+            fixture.session.segments == [
+                Segment(number: 1, markedAt: workoutDate(60)), Segment(number: 2, markedAt: workoutDate(120))
+            ])
     }
 
     @Test func endWhileRunningMovesToEndedAndRecordsEndTime() throws {
@@ -67,8 +69,8 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 90)
         let notification = try fixture.session.handle(.end)
         #expect(fixture.session.state == .ended)
-        #expect(fixture.session.endedAt == at(90))
-        #expect(notification == .ended(timestamp: at(90)))
+        #expect(fixture.session.endedAt == workoutDate(90))
+        #expect(notification == .ended(timestamp: workoutDate(90)))
     }
 
     @Test func endWhilePausedClosesTheOpenPauseAtTheEndTime() throws {
@@ -76,9 +78,9 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 15)
         let notification = try fixture.session.handle(.end)
         #expect(fixture.session.state == .ended)
-        #expect(fixture.session.endedAt == at(25))
-        #expect(fixture.session.pauses == [PauseInterval(start: at(10), duration: 15)])
-        #expect(notification == .ended(timestamp: at(25)))
+        #expect(fixture.session.endedAt == workoutDate(25))
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(10), duration: 15)])
+        #expect(notification == .ended(timestamp: workoutDate(25)))
     }
 
     @Test func canPauseAndResumeRepeatedly() throws {
@@ -102,7 +104,7 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 10)
         try fixture.session.handle(.resume)
         let notification = try fixture.session.handle(.markSegment)
-        #expect(notification == .segmentMarked(number: 2, timestamp: at(20)))
+        #expect(notification == .segmentMarked(number: 2, timestamp: workoutDate(20)))
     }
 
     // MARK: Invalid transitions
@@ -179,19 +181,19 @@ struct WorkoutSessionTests {
         fixture.clock.advance(by: 50)
         try fixture.session.handle(.resume)
         fixture.clock.advance(by: 100)
-        #expect(fixture.session.movingTime(at: at(120)) == 100)
-        #expect(fixture.session.movingTime(at: at(125)) == 100)
-        #expect(fixture.session.movingTime(at: at(160)) == 110)
-        #expect(fixture.session.elapsedTime(at: at(160)) == 160)
+        #expect(fixture.session.movingTime(at: workoutDate(120)) == 100)
+        #expect(fixture.session.movingTime(at: workoutDate(125)) == 100)
+        #expect(fixture.session.movingTime(at: workoutDate(160)) == 110)
+        #expect(fixture.session.elapsedTime(at: workoutDate(160)) == 160)
     }
 
     @Test func timesAreZeroBeforeStartAndNeverNegative() throws {
         var fixture = Fixture()
-        #expect(fixture.session.movingTime(at: at(100)) == 0)
+        #expect(fixture.session.movingTime(at: workoutDate(100)) == 0)
         fixture.clock.advance(by: 50)
         try fixture.session.handle(.start)
-        #expect(fixture.session.movingTime(at: at(0)) == 0)
-        #expect(fixture.session.elapsedTime(at: at(0)) == 0)
+        #expect(fixture.session.movingTime(at: workoutDate(0)) == 0)
+        #expect(fixture.session.elapsedTime(at: workoutDate(0)) == 0)
     }
 
     @Test func timesAtAnInstantBeforeTheEndIgnoreWhatHappenedAfter() throws {
@@ -200,17 +202,17 @@ struct WorkoutSessionTests {
         try fixture.session.handle(.pause)
         fixture.clock.advance(by: 50)
         try fixture.session.handle(.end)
-        #expect(fixture.session.movingTime(at: at(60)) == 60)
-        #expect(fixture.session.elapsedTime(at: at(60)) == 60)
-        #expect(fixture.session.movingTime(at: at(500)) == 100)
+        #expect(fixture.session.movingTime(at: workoutDate(60)) == 60)
+        #expect(fixture.session.elapsedTime(at: workoutDate(60)) == 60)
+        #expect(fixture.session.movingTime(at: workoutDate(500)) == 100)
     }
 
     @Test func pauseAndResumeAtTheSameInstantRecordAnEmptyPause() throws {
         var fixture = try Fixture.running()
         try fixture.session.handle(.pause)
         try fixture.session.handle(.resume)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(0), duration: 0)])
-        #expect(fixture.session.movingTime(at: at(10)) == 10)
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(0), duration: 0)])
+        #expect(fixture.session.movingTime(at: workoutDate(10)) == 10)
     }
 
     @Test func canHandleAgreesWithHandle() throws {

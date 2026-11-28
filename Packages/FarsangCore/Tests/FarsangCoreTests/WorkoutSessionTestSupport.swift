@@ -43,7 +43,7 @@ final class ManualClock: WorkoutClock {
     }
 }
 
-func at(_ seconds: TimeInterval) -> Date {
+func workoutDate(_ seconds: TimeInterval) -> Date {
     Date(timeIntervalSince1970: 1_000 + seconds)
 }
 

@@ -31,11 +31,11 @@ struct WorkoutSessionClockTests {
         try fixture.session.handle(.pause)
         fixture.clock.advance(by: 40, wallClockRolledBackBy: 50)
         let notification = try fixture.session.handle(.resume)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(100), duration: 40)])
-        #expect(fixture.session.pauses.first?.end == at(140))
-        #expect(notification == .resumed(timestamp: at(90)))
-        #expect(fixture.session.movingTime(at: at(200)) == 160)
-        #expect(fixture.session.elapsedTime(at: at(200)) == 200)
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(100), duration: 40)])
+        #expect(fixture.session.pauses.first?.end == workoutDate(140))
+        #expect(notification == .resumed(timestamp: workoutDate(90)))
+        #expect(fixture.session.movingTime(at: workoutDate(200)) == 160)
+        #expect(fixture.session.elapsedTime(at: workoutDate(200)) == 200)
     }
 
     @Test func endWhilePausedAfterARollbackKeepsThePauseInOrderAndItsDuration() throws {
@@ -44,9 +44,9 @@ struct WorkoutSessionClockTests {
         try fixture.session.handle(.pause)
         fixture.clock.advance(by: 20, wallClockRolledBackBy: 30)
         let notification = try fixture.session.handle(.end)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(100), duration: 20)])
-        #expect(fixture.session.endedAt == at(90))
-        #expect(notification == .ended(timestamp: at(90)))
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(100), duration: 20)])
+        #expect(fixture.session.endedAt == workoutDate(90))
+        #expect(notification == .ended(timestamp: workoutDate(90)))
         #expect(fixture.session.movingTime == 100)
         #expect(fixture.session.elapsedTime == 120)
     }
@@ -57,7 +57,7 @@ struct WorkoutSessionClockTests {
         try fixture.session.handle(.pause)
         fixture.clock.advance(by: 0, wallClockRolledBackBy: 10)
         try fixture.session.handle(.resume)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(100), duration: 0)])
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(100), duration: 0)])
     }
 
     @Test func movingTimeAdvancesRightAfterResumeWhenTheWallClockWasRolledBack() throws {
@@ -98,12 +98,12 @@ struct WorkoutSessionClockTests {
         try fixture.session.handle(.pause)
         fixture.clock.advance(by: 20, wallClockJumpedForwardBy: 60)
         let notification = try fixture.session.handle(.resume)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(100), duration: 20)])
-        #expect(notification == .resumed(timestamp: at(180)))
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(100), duration: 20)])
+        #expect(notification == .resumed(timestamp: workoutDate(180)))
         fixture.clock.advance(by: 10)
         #expect(fixture.session.movingTime == 110)
         #expect(fixture.session.elapsedTime == 130)
-        #expect(fixture.session.movingTime(at: at(200)) == 180)
+        #expect(fixture.session.movingTime(at: workoutDate(200)) == 180)
     }
 
     @Test func movingTimeStaysFixedWhilePausedWhenTheWallClockJumpsForward() throws {
@@ -120,8 +120,8 @@ struct WorkoutSessionClockTests {
         try fixture.session.handle(.pause)
         fixture.clock.advance(by: 20, wallClockJumpedForwardBy: 60)
         let notification = try fixture.session.handle(.end)
-        #expect(fixture.session.pauses == [PauseInterval(start: at(100), duration: 20)])
-        #expect(notification == .ended(timestamp: at(180)))
+        #expect(fixture.session.pauses == [PauseInterval(start: workoutDate(100), duration: 20)])
+        #expect(notification == .ended(timestamp: workoutDate(180)))
         #expect(fixture.session.movingTime == 100)
         #expect(fixture.session.elapsedTime == 120)
     }
@@ -138,10 +138,10 @@ struct WorkoutSessionClockTests {
         try fixture.session.handle(.pause)
         fixture.clock.advance(by: 10)  // wall 125
         try fixture.session.handle(.resume)
-        #expect(fixture.session.movingTime(at: at(115)) == 100)
-        #expect(fixture.session.movingTime(at: at(125)) == 100)
-        #expect(fixture.session.movingTime(at: at(140)) == 100)
-        #expect(fixture.session.movingTime(at: at(150)) == 110)
+        #expect(fixture.session.movingTime(at: workoutDate(115)) == 100)
+        #expect(fixture.session.movingTime(at: workoutDate(125)) == 100)
+        #expect(fixture.session.movingTime(at: workoutDate(140)) == 100)
+        #expect(fixture.session.movingTime(at: workoutDate(150)) == 110)
     }
 
     // MARK: Pause precision
@@ -178,16 +178,16 @@ struct WorkoutSessionClockTests {
     // MARK: Pause interval invariant
 
     @Test func pauseIntervalNormalizesANegativeDurationToZero() {
-        let pause = PauseInterval(start: at(10), duration: -5)
+        let pause = PauseInterval(start: workoutDate(10), duration: -5)
         #expect(pause.duration == 0)
-        #expect(pause.end == at(10))
+        #expect(pause.end == workoutDate(10))
     }
 
     @Test func pauseIntervalKeepsOpenZeroAndPositiveDurations() {
-        #expect(PauseInterval(start: at(10)).duration == nil)
-        #expect(PauseInterval(start: at(10)).end == nil)
-        #expect(PauseInterval(start: at(10), duration: 0).duration == 0)
-        #expect(PauseInterval(start: at(10), duration: 7.5).end == at(17.5))
+        #expect(PauseInterval(start: workoutDate(10)).duration == nil)
+        #expect(PauseInterval(start: workoutDate(10)).end == nil)
+        #expect(PauseInterval(start: workoutDate(10), duration: 0).duration == 0)
+        #expect(PauseInterval(start: workoutDate(10), duration: 7.5).end == workoutDate(17.5))
     }
 
     // MARK: Equality
