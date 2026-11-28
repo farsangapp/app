@@ -135,7 +135,8 @@ public struct WorkoutSession: Sendable {
     /// of two uptime readings. A transition adds the same difference it was already showing, so the
     /// value is continuous across pause, resume and end.
     public var movingTime: TimeInterval {
-        completedMovingTime + (runningSinceUptime.map { max(0, clock.uptime() - $0) } ?? 0)
+        guard runningSinceUptime != nil else { return completedMovingTime }
+        return movingTime(atUptime: clock.uptime())
     }
 
     /// Time since the start, paused time included, as of a wall date. Stops growing once ended.
@@ -221,9 +222,15 @@ public struct WorkoutSession: Sendable {
 
     /// Adds the running interval in progress, if any, to the finished total.
     private mutating func finishRunningInterval(atUptime uptime: TimeInterval) {
-        guard let since = runningSinceUptime else { return }
-        completedMovingTime += max(0, uptime - since)
+        guard runningSinceUptime != nil else { return }
+        completedMovingTime = movingTime(atUptime: uptime)
         runningSinceUptime = nil
+    }
+
+    private func movingTime(atUptime uptime: TimeInterval) -> TimeInterval {
+        guard let startUptime, let runningSinceUptime else { return completedMovingTime }
+        let moving = completedMovingTime + max(0, uptime - runningSinceUptime)
+        return min(moving, max(0, uptime - startUptime))
     }
 
     /// Closes the open pause, if any, recording its measured length.

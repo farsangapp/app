@@ -71,6 +71,19 @@ struct WorkoutSessionMovingTimeTests {
         }
     }
 
+    @Test func movingTimeCannotRoundAboveElapsedTime() throws {
+        let startUptime = 0x1.4p-52
+        var fixture = Fixture(clock: ManualClock(uptime: startUptime))
+        try fixture.session.handle(.start)
+        fixture.clock.advance(by: 2 - startUptime)
+        try fixture.session.handle(.pause)
+        try fixture.session.handle(.resume)
+        fixture.clock.advance(by: 2)
+        #expect(fixture.session.movingTime == fixture.session.elapsedTime)
+        try fixture.session.handle(.end)
+        #expect(fixture.session.movingTime == fixture.session.elapsedTime)
+    }
+
     @Test func movingTimeIsTheSumOfTheRunningIntervals() throws {
         var fixture = try Self.startedFixture()
         fixture.clock.advance(by: 2)
