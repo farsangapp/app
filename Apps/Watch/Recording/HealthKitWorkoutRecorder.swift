@@ -28,6 +28,8 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
     private var routePointCount = 0
     private var isPaused = false
     private var isEnding = false
+    /// Requests waiting for the user to answer the location prompt. Any authorization callback after the request
+    /// releases them, even one that is still undetermined, so a dismissed prompt cannot leave the screen waiting.
     private var locationAuthorizationWaiters: [CheckedContinuation<Void, Never>] = []
     private var stopWaiter: CheckedContinuation<Void, Never>?
 
@@ -151,7 +153,10 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
             try await builder.endCollection(at: date)
             workout = try await builder.finishWorkout()
         } catch {
+            // Nothing can retry once the builder is released, so discard it; the samples already saved stay.
             session.end()
+            builder.discardWorkout()
+            journal.clear()
             throw .saveFailed(error.localizedDescription)
         }
         session.end()
@@ -182,16 +187,31 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
         } catch {
             throw .sessionFailed(error.localizedDescription)
         }
-        guard let session = recovered else { return nil }
+        // A workout started while HealthKit was looking keeps the recorder; it is never replaced.
+        guard let session = recovered, self.session == nil else { return nil }
         let builder = session.associatedWorkoutBuilder()
         if builder.dataSource == nil {
             builder.dataSource = HKLiveWorkoutDataSource(
                 healthStore: healthStore, workoutConfiguration: session.workoutConfiguration)
         }
         attach(session: session, builder: builder)
-        // A session that was stopped but not saved before the app quit is shown as paused, so it can be ended.
-        isPaused = session.state != .running
         startRoute(replaying: journal.load())
+        switch session.state {
+        case .running, .paused:
+            break
+        case .stopped:
+            // The user had ended the run but the app quit before saving it: finish saving now, nothing to resume.
+            _ = try? await end(at: session.endDate ?? Date())
+            return nil
+        default:
+            // A session that never started has nothing worth keeping.
+            session.end()
+            builder.discardWorkout()
+            journal.clear()
+            detach()
+            return nil
+        }
+        isPaused = session.state == .paused
         startLocationUpdates()
         return RecoveredWorkout(
             startedAt: session.startDate ?? builder.startDate ?? Date(),
@@ -201,7 +221,11 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
         )
     }
 
-    // MARK: Session
+}
+
+// MARK: Session and route
+
+extension HealthKitWorkoutRecorder {
 
     private func attach(session: HKWorkoutSession, builder: HKLiveWorkoutBuilder) {
         session.delegate = self
@@ -227,31 +251,42 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
         stopWaiter = nil
     }
 
-    fileprivate func sessionDidChange(to state: HKWorkoutSessionState) {
+    /// Whether a delegate callback came from the session or builder in use, not one from an earlier workout.
+    private func isCurrent(session id: ObjectIdentifier) -> Bool {
+        session.map(ObjectIdentifier.init) == id
+    }
+
+    private func isCurrent(builder id: ObjectIdentifier) -> Bool {
+        builder.map(ObjectIdentifier.init) == id
+    }
+
+    fileprivate func sessionDidChange(_ id: ObjectIdentifier, to state: HKWorkoutSessionState) {
+        guard isCurrent(session: id) else { return }
         switch state {
         case .stopped, .ended:
             resumeStopWaiter()
-            if state == .ended, !isEnding, session != nil {
+            if state == .ended, !isEnding {
                 locationManager.stopUpdatingLocation()
-                eventHandler?(.failed(.sessionFailed("The workout session ended unexpectedly.")))
+                eventHandler?(.sessionEnded)
             }
         default:
             break
         }
     }
 
-    fileprivate func sessionDidFail(_ message: String) {
+    fileprivate func sessionDidFail(_ id: ObjectIdentifier, message: String) {
+        guard isCurrent(session: id) else { return }
         resumeStopWaiter()
         eventHandler?(.failed(.sessionFailed(message)))
     }
 
-    fileprivate func builderDidCollect(heartRate: HeartRateSample?, totals: LiveWorkoutTotals) {
-        guard session != nil else { return }
+    fileprivate func builderDidCollect(
+        _ id: ObjectIdentifier, heartRate: HeartRateSample?, totals: LiveWorkoutTotals
+    ) {
+        guard isCurrent(builder: id) else { return }
         if let heartRate { eventHandler?(.heartRate(heartRate)) }
         eventHandler?(.totals(totals))
     }
-
-    // MARK: Route
 
     private func startLocationUpdates() {
         guard locationStatus() == .granted else { return }
@@ -293,7 +328,6 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
     }
 
     fileprivate func locationAuthorizationDidChange() {
-        guard locationManager.authorizationStatus != .notDetermined else { return }
         let waiters = locationAuthorizationWaiters
         locationAuthorizationWaiters = []
         for waiter in waiters { waiter.resume() }
@@ -306,12 +340,14 @@ extension HealthKitWorkoutRecorder: HKWorkoutSessionDelegate {
         _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
         from fromState: HKWorkoutSessionState, date: Date
     ) {
-        Task { @MainActor in self.sessionDidChange(to: toState) }
+        let id = ObjectIdentifier(workoutSession)
+        Task { @MainActor in self.sessionDidChange(id, to: toState) }
     }
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: any Error) {
+        let id = ObjectIdentifier(workoutSession)
         let message = error.localizedDescription
-        Task { @MainActor in self.sessionDidFail(message) }
+        Task { @MainActor in self.sessionDidFail(id, message: message) }
     }
 }
 
@@ -323,7 +359,8 @@ extension HealthKitWorkoutRecorder: HKLiveWorkoutBuilderDelegate {
     ) {
         let heartRate = HealthKitMapping.heartRate(in: workoutBuilder, collected: collectedTypes)
         let totals = HealthKitMapping.totals(of: workoutBuilder)
-        Task { @MainActor in self.builderDidCollect(heartRate: heartRate, totals: totals) }
+        let id = ObjectIdentifier(workoutBuilder)
+        Task { @MainActor in self.builderDidCollect(id, heartRate: heartRate, totals: totals) }
     }
 }
 

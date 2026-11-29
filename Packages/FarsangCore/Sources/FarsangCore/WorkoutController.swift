@@ -24,6 +24,9 @@ public final class WorkoutController {
     /// Called with every notice the session reports, for the alert engine.
     @ObservationIgnored public var onNotice: ((WorkoutSessionNotice) -> Void)?
 
+    /// The end started because the recorder's session ended on its own, kept so tests can wait for it.
+    @ObservationIgnored private(set) var endAfterSessionEnded: Task<Void, Never>?
+
     @ObservationIgnored private let recorder: any WorkoutRecorder
     @ObservationIgnored private let configuration: RunTracker.Configuration
     @ObservationIgnored private let clock: any WorkoutClock
@@ -100,6 +103,7 @@ public final class WorkoutController {
         do {
             let workout = try await recorder.end(at: timestamp)
             recordedWorkout = workout
+            lastError = nil
             return workout
         } catch {
             lastError = error
@@ -166,6 +170,10 @@ public final class WorkoutController {
             totals = latest
         case .failed(let error):
             lastError = error
+        case .sessionEnded:
+            guard session.canHandle(.end) else { return }
+            // Failures are kept in `lastError` by `end`.
+            endAfterSessionEnded = Task { _ = try? await self.end() }
         }
     }
 }

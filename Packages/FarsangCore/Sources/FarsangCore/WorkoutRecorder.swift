@@ -70,8 +70,11 @@ public enum WorkoutRecorderEvent: Sendable, Hashable {
     case locations([LocationSample])
     case heartRate(HeartRateSample)
     case totals(LiveWorkoutTotals)
-    /// The recording failed after it started, for example when the session stopped on its own.
+    /// Something went wrong while recording; the session may carry on.
     case failed(WorkoutRecorderError)
+    /// The session ended without `end` being called, for example by the system. Nothing more is recorded, so the
+    /// controller ends the workout and saves what was recorded.
+    case sessionEnded
 }
 
 /// A workout that was still in progress when the app quit, as the recorder found it after the relaunch.

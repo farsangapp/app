@@ -210,67 +210,28 @@ struct WorkoutControllerTests {
         #expect(controller.lastError == .sessionFailed("watch locked"))
     }
 
-    // MARK: Recovery
-
-    @Test func recoveryRestoresARunningWorkout() async throws {
-        clock.advance(by: 100)
-        recorder.recoverable = RecoveredWorkout(
-            startedAt: workoutDate(0), isPaused: false, movingTime: 80, distance: Distance(meters: 250))
-        #expect(try await controller.recover())
-        #expect(controller.state == .running)
-        #expect(controller.isRecovered)
-        #expect(controller.session.startedAt == workoutDate(0))
-        #expect(controller.session.movingTime == 80)
-        let snapshot = controller.snapshot(at: workoutDate(110))
-        #expect(snapshot.elapsedTime == 90)
-        #expect(snapshot.distance == Distance(meters: 250))
-        #expect(recorder.calls == [.recover])
-    }
-
-    @Test func recoveryRestoresAPausedWorkoutThatCanResumeAndEnd() async throws {
-        clock.advance(by: 100)
-        recorder.recoverable = RecoveredWorkout(
-            startedAt: workoutDate(0), isPaused: true, movingTime: 80, distance: Distance(meters: 250))
-        #expect(try await controller.recover())
-        #expect(controller.state == .paused)
-        clock.advance(by: 20)
-        try controller.resume()
-        clock.advance(by: 10)
-        try await controller.end()
-        #expect(controller.session.movingTime == 90)
-        #expect(recorder.calls == [.recover, .resume(workoutDate(120)), .end(workoutDate(130))])
-    }
-
-    @Test func recoveryWithNothingToRecoverStaysIdle() async throws {
-        #expect(try await !controller.recover())
-        #expect(controller.state == .idle)
-        #expect(!controller.isRecovered)
-    }
-
-    @Test func recoveryIsSkippedDuringAWorkout() async throws {
+    @Test func aSessionThatEndsOnItsOwnEndsAndSavesTheWorkout() async throws {
         try await controller.start()
-        recorder.recoverable = RecoveredWorkout(
-            startedAt: workoutDate(0), isPaused: true, movingTime: 0, distance: .zero)
-        #expect(try await !controller.recover())
-        #expect(controller.state == .running)
-        #expect(recorder.calls == [.start(workoutDate(0))])
+        clock.advance(by: 30)
+        recorder.emit(.sessionEnded)
+        await controller.endAfterSessionEnded?.value
+        #expect(controller.state == .ended)
+        #expect(controller.recordedWorkout?.endDate == workoutDate(30))
+        #expect(recorder.calls == [.start(workoutDate(0)), .end(workoutDate(30))])
     }
 
-    @Test func failedRecoveryRethrowsAndRecordsTheError() async {
-        recorder.recoverError = .sessionFailed("gone")
-        await #expect(throws: WorkoutRecorderError.sessionFailed("gone")) {
-            try await controller.recover()
-        }
-        #expect(controller.state == .idle)
-        #expect(controller.lastError == .sessionFailed("gone"))
+    @Test func aSessionEndedAfterTheWorkoutEndedIsIgnored() async throws {
+        try await controller.start()
+        try await controller.end()
+        recorder.emit(.sessionEnded)
+        #expect(controller.endAfterSessionEnded == nil)
+        #expect(recorder.calls == [.start(workoutDate(0)), .end(workoutDate(0))])
     }
 
-    @Test func samplesAfterRecoveryFeedTheMetrics() async throws {
-        clock.advance(by: 100)
-        recorder.recoverable = RecoveredWorkout(
-            startedAt: workoutDate(0), isPaused: false, movingTime: 100, distance: Distance(meters: 300))
-        try await controller.recover()
-        recorder.emit(.locations([fix(100, meters: 0), fix(110, meters: 30)]))
-        #expect(abs(controller.snapshot(at: workoutDate(110)).distance.meters - 330) < 0.01)
+    @Test func aSuccessfulEndClearsAnEarlierFailure() async throws {
+        try await controller.start()
+        recorder.emit(.failed(.sessionFailed("hiccup")))
+        try await controller.end()
+        #expect(controller.lastError == nil)
     }
 }

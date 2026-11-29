@@ -27,6 +27,7 @@ struct RecordingView: View {
                         unit: "bpm", tint: Palette.red.color)
                     status
                     controls
+                        .disabled(isBusy)
                 }
             }
         }
