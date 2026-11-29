@@ -82,4 +82,13 @@ struct WorkoutControllerRecoveryTests {
         recorder.emit(.locations([fix(100, meters: 0), fix(110, meters: 30)]))
         #expect(abs(controller.snapshot(at: workoutDate(110)).distance.meters - 330) < 0.01)
     }
+
+    @Test func aRecoveredWorkoutEndsWithItsRecoveredDistance() async throws {
+        clock.advance(by: 100)
+        recorder.recoverable = RecoveredWorkout(
+            startedAt: workoutDate(0), isPaused: false, movingTime: 100, distance: Distance(meters: 300))
+        try await controller.recover()
+        let workout = try await controller.end()
+        #expect(workout?.distance == Distance(meters: 300))
+    }
 }

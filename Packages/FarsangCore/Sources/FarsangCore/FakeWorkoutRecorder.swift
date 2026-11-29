@@ -5,6 +5,9 @@ import Foundation
 /// It records every call, returns the permissions and errors it is configured with, and delivers only the samples
 /// passed to `emit`. Ending returns a workout built from the start and end dates, the pauses in between and the
 /// fixes emitted while running.
+///
+/// Set `holdsCalls` to keep `start`, `end` and `recoverActiveWorkout` waiting until `releaseHeldCalls`, so a test can
+/// act while one of them is still in flight.
 @MainActor
 public final class FakeWorkoutRecorder: WorkoutRecorder {
     public enum Call: Sendable, Hashable {
@@ -27,6 +30,10 @@ public final class FakeWorkoutRecorder: WorkoutRecorder {
     public var recoverError: WorkoutRecorderError?
     /// What `recoverActiveWorkout` returns.
     public var recoverable: RecoveredWorkout?
+    /// Whether `start`, `end` and `recoverActiveWorkout` wait for `releaseHeldCalls` before finishing.
+    public var holdsCalls = false
+    /// How many calls are waiting for `releaseHeldCalls`.
+    public var heldCallCount: Int { heldCalls.count }
 
     private let clock: any WorkoutClock
     private var startDate: Date?
@@ -36,6 +43,7 @@ public final class FakeWorkoutRecorder: WorkoutRecorder {
     private var runningSince: Date?
     private var routePointCount = 0
     private var latestTotals = LiveWorkoutTotals()
+    private var heldCalls: [CheckedContinuation<Void, Never>] = []
 
     public init(
         authorization: RecordingAuthorization = RecordingAuthorization(health: .granted, location: .granted),
@@ -60,6 +68,23 @@ public final class FakeWorkoutRecorder: WorkoutRecorder {
         eventHandler?(event)
     }
 
+    /// Lets every held call finish.
+    public func releaseHeldCalls() {
+        let held = heldCalls
+        heldCalls = []
+        for call in held { call.resume() }
+    }
+
+    /// Waits until at least one call is held.
+    public func waitForHeldCall() async {
+        while heldCalls.isEmpty { await Task.yield() }
+    }
+
+    private func holdIfAsked() async {
+        guard holdsCalls else { return }
+        await withCheckedContinuation { heldCalls.append($0) }
+    }
+
     public func currentAuthorization() async -> RecordingAuthorization {
         authorization
     }
@@ -72,6 +97,7 @@ public final class FakeWorkoutRecorder: WorkoutRecorder {
 
     public func start(at date: Date) async throws(WorkoutRecorderError) {
         calls.append(.start(date))
+        await holdIfAsked()
         if let startError { throw startError }
         startDate = date
         runningSince = date
@@ -95,6 +121,7 @@ public final class FakeWorkoutRecorder: WorkoutRecorder {
 
     public func end(at date: Date) async throws(WorkoutRecorderError) -> RecordedWorkout? {
         calls.append(.end(date))
+        await holdIfAsked()
         if let endError { throw endError }
         guard let startDate else { return nil }
         if let runningSince { movingTime += max(0, date.timeIntervalSince(runningSince)) }
@@ -112,11 +139,14 @@ public final class FakeWorkoutRecorder: WorkoutRecorder {
 
     public func recoverActiveWorkout() async throws(WorkoutRecorderError) -> RecoveredWorkout? {
         calls.append(.recover)
+        await holdIfAsked()
         if let recoverError { throw recoverError }
         guard let recoverable else { return nil }
         startDate = recoverable.startedAt
         movingTime = max(0, recoverable.movingTime)
         runningSince = recoverable.isPaused ? nil : clock.now()
+        routePointCount = 0
+        latestTotals = LiveWorkoutTotals(distance: recoverable.distance)
         return recoverable
     }
 }

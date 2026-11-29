@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, WKApplicationDelegate {
 
     /// Called when the app is relaunched while its workout session is still active.
     func handleActiveWorkoutRecovery() {
+        // A failure is kept in the controller's `lastError`, which the idle screen shows.
         Task { try? await controller.recover() }
     }
 

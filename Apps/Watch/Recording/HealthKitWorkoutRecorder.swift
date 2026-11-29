@@ -6,7 +6,8 @@ import HealthKit
 /// Records an outdoor run to Health: an `HKWorkoutSession` with its `HKLiveWorkoutBuilder` collecting distance,
 /// heart rate and active energy, and an `HKWorkoutRouteBuilder` fed from Core Location.
 ///
-/// The active session keeps the app running with the screen off (`workout-processing` background mode). Every fix
+/// The active session keeps the app running with the screen off (`workout-processing` background mode), and a
+/// stopped one still does, so `end` saves the workout and its route before it ends the session. Every fix
 /// added to the route is also written to a `RouteJournal`, because HealthKit recovers the session after a relaunch
 /// but not the route builder; recovery replays the journal into a new one.
 @MainActor
@@ -159,7 +160,6 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
             journal.clear()
             throw .saveFailed(error.localizedDescription)
         }
-        session.end()
         await routeInsertion?.value
         var savedRoutePoints = 0
         if let workout, let routeBuilder, routePointCount > 0 {
@@ -168,6 +168,8 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
                 savedRoutePoints = routePointCount
             }
         }
+        // Only now: an ended session no longer keeps the app running in the background, and the route is saved.
+        session.end()
         journal.clear()
         guard let workout else { return nil }
         return RecordedWorkout(
@@ -200,8 +202,9 @@ final class HealthKitWorkoutRecorder: NSObject, WorkoutRecorder {
         case .running, .paused:
             break
         case .stopped:
-            // The user had ended the run but the app quit before saving it: finish saving now, nothing to resume.
-            _ = try? await end(at: session.endDate ?? Date())
+            // The user had ended the run but the app quit before saving it: finish saving now, nothing to resume. A
+            // failed save is rethrown so the controller can show it.
+            _ = try await end(at: session.endDate ?? Date())
             return nil
         default:
             // A session that never started has nothing worth keeping.

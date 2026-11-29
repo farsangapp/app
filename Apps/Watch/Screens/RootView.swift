@@ -2,7 +2,8 @@ import FarsangCore
 import SwiftUI
 
 /// Shows the permission screens until the watch can record, then the recording screen. A workout in progress, such
-/// as one recovered after a relaunch, always goes straight to the recording screen.
+/// as one recovered after a relaunch, always goes straight to the recording screen. A recorder failure while idle,
+/// such as a recovered run that could not be saved, shows on whichever screen is up.
 struct RootView: View {
     let controller: WorkoutController
 
@@ -26,11 +27,11 @@ struct RootView: View {
             case nil:
                 ProgressView()
             case .needsRequest:
-                PermissionsView {
+                PermissionsView(error: controller.lastError) {
                     readiness = await controller.requestAuthorization().readiness
                 }
             case .healthDenied:
-                HealthDeniedView {
+                HealthDeniedView(error: controller.lastError) {
                     await refresh()
                 }
             case .ready, .readyWithoutRoute:
