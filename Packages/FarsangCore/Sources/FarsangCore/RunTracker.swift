@@ -114,6 +114,26 @@ public struct RunTracker: Sendable {
         periodStart = tick(date)
     }
 
+    /// Picks up a run that was in progress when the app quit, from the totals HealthKit recovered. Only a run that
+    /// has not started can be restored.
+    ///
+    /// The run continues from `distance` and `movingTime`, running or paused as of `date`. Fixes, heart-rate
+    /// readings and segment marks from before the relaunch are not known, so the rolling pace waits for a full
+    /// window of new fixes, heart-rate figures start empty, and the segment in progress spans the whole run.
+    /// Negative or non-finite totals count as zero.
+    public mutating func restore(distance: Distance, movingTime: TimeInterval, isPaused: Bool, at date: Date) {
+        guard state == .notStarted else { return }
+        let now = tick(date)
+        totalMeters = distance.meters.isFinite ? max(0, distance.meters) : 0
+        accumulatedElapsed = movingTime.isFinite ? max(0, movingTime) : 0
+        if isPaused {
+            state = .paused
+        } else {
+            state = .running
+            periodStart = now
+        }
+    }
+
     public mutating func pause(at date: Date) {
         guard state == .running else { return }
         closePeriod(at: tick(date))

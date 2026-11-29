@@ -120,6 +120,41 @@ public struct WorkoutSession: Sendable {
         self.clock = clock
     }
 
+    /// Rebuilds a session that was running or paused when the app quit, from what HealthKit recovered: the start
+    /// date and the time spent moving so far.
+    ///
+    /// The individual pauses and segments before the relaunch are not known. All the time not spent moving is folded
+    /// into one pause that ends now: closed while running, still open while paused, so a later resume measures it in
+    /// full. Elapsed time is counted from `startedAt` on the wall clock as of now, then on the monotonic clock. A
+    /// start date in the future counts as now, and the moving time is clamped to the elapsed time.
+    public init(
+        recoveringFrom startedAt: Date, movingTime: TimeInterval, isPaused: Bool,
+        clock: any WorkoutClock = SystemWorkoutClock()
+    ) {
+        self.clock = clock
+        let now = clock.now()
+        let uptime = clock.uptime()
+        let startedAt = min(startedAt, now)
+        let elapsed = now.timeIntervalSince(startedAt)
+        let moving = movingTime.isFinite ? min(max(0, movingTime), elapsed) : 0
+        let startUptime = uptime - elapsed
+        self.startedAt = startedAt
+        self.startUptime = startUptime
+        completedMovingTime = moving
+        let pauseStart = startedAt.addingTimeInterval(moving)
+        if isPaused {
+            state = .paused
+            pauses = [PauseInterval(start: pauseStart)]
+            openPauseUptime = startUptime + moving
+        } else {
+            state = .running
+            runningSinceUptime = uptime
+            if elapsed > moving {
+                pauses = [PauseInterval(start: pauseStart, duration: elapsed - moving)]
+            }
+        }
+    }
+
     public var segmentCount: Int { segments.count }
 
     /// Time since the start, paused time included, on the monotonic clock. Fixed once ended.
