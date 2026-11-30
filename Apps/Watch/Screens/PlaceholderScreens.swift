@@ -23,6 +23,14 @@ struct PlaceholderScreen: View {
     }
 }
 
+extension PlaceholderScreen {
+    static var map: Self { Self(title: "Map", systemImage: "map", tint: Palette.amber.color) }
+    static var heartRateZones: Self {
+        Self(title: "Heart Rate Zones", systemImage: "heart.fill", tint: Palette.red.color)
+    }
+    static var segment: Self { Self(title: "Segment", systemImage: "flag.fill", tint: Palette.green.color) }
+}
+
 /// Stands in for the Controls page, with only what a run can't do without: pause, resume and end.
 struct ControlsPlaceholder: View {
     let controller: WorkoutController
@@ -60,7 +68,7 @@ struct MetricsPlaceholder: View {
 }
 
 #Preview("Map") {
-    PlaceholderScreen(title: "Map", systemImage: "map", tint: Palette.amber.color)
+    PlaceholderScreen.map
 }
 
 #Preview("Metrics") {
@@ -70,9 +78,9 @@ struct MetricsPlaceholder: View {
 }
 
 #Preview("Heart Rate Zones") {
-    PlaceholderScreen(title: "Heart Rate Zones", systemImage: "heart.fill", tint: Palette.red.color)
+    PlaceholderScreen.heartRateZones
 }
 
 #Preview("Segment") {
-    PlaceholderScreen(title: "Segment", systemImage: "flag.fill", tint: Palette.green.color)
+    PlaceholderScreen.segment
 }

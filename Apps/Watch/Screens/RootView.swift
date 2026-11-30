@@ -20,13 +20,17 @@ struct RootView: View {
             }
     }
 
+    /// A run in progress or just ended can predate the readiness check, such as a recovered one, so only a known lack
+    /// of location access counts.
+    private var recordsRoute: Bool { readiness != .readyWithoutRoute }
+
     @ViewBuilder private var content: some View {
         switch controller.state {
         case .running, .paused:
             // One branch for both, so pausing keeps the run screen on the page it was on.
-            RunView(controller: controller, recordsRoute: readiness != .readyWithoutRoute)
+            RunView(controller: controller, recordsRoute: recordsRoute)
         case .ended:
-            RecordingView(controller: controller, recordsRoute: readiness != .readyWithoutRoute)
+            RecordingView(controller: controller, recordsRoute: recordsRoute)
         case .idle:
             switch readiness {
             case nil:
@@ -40,7 +44,7 @@ struct RootView: View {
                     await refresh()
                 }
             case .ready, .readyWithoutRoute:
-                RecordingView(controller: controller, recordsRoute: readiness == .ready)
+                RecordingView(controller: controller, recordsRoute: recordsRoute)
             }
         }
     }

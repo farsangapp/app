@@ -1,5 +1,4 @@
 import FarsangCore
-import FarsangUI
 import SwiftUI
 
 /// The screen of a run in progress: the paging container filled with placeholder screens until the real ones replace
@@ -18,13 +17,13 @@ struct RunView: View {
         } content: { view in
             switch view {
             case .map:
-                PlaceholderScreen(title: "Map", systemImage: "map", tint: Palette.amber.color)
+                PlaceholderScreen.map
             case .metrics:
                 MetricsPlaceholder(controller: controller, recordsRoute: recordsRoute)
             case .heartRateZones:
-                PlaceholderScreen(title: "Heart Rate Zones", systemImage: "heart.fill", tint: Palette.red.color)
+                PlaceholderScreen.heartRateZones
             case .segment:
-                PlaceholderScreen(title: "Segment", systemImage: "flag.fill", tint: Palette.green.color)
+                PlaceholderScreen.segment
             }
         }
     }
