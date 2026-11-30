@@ -1,7 +1,7 @@
 import Foundation
 
 public struct Coordinate: Sendable, Hashable {
-    private static let earthRadiusMeters = 6_371_000.0
+    static let earthRadiusMeters = 6_371_000.0
 
     public let latitude: Double
     public let longitude: Double
