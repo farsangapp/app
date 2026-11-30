@@ -9,7 +9,7 @@ func at(_ seconds: TimeInterval) -> Date {
 }
 
 /// Meters per degree of latitude on the sphere the haversine formula uses.
-private let metersPerDegree = 6_371_000.0 * .pi / 180
+let metersPerDegree = 6_371_000.0 * .pi / 180
 
 /// A point `meters` due north of the origin.
 func northOf(meters: Double, offsetLongitude: Double = 0) -> Coordinate {
